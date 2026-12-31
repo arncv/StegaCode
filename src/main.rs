@@ -25,6 +25,7 @@ struct Cli {
 enum Commands {
     /// Hide a file in an image and save a lossless PNG
     Encode {
+        /// Cover image (PNG, JPEG, BMP, GIF, WebP, TIFF, ICO, PNM, or TGA)
         #[arg(short, long)]
         image: PathBuf,
         #[arg(short, long)]
@@ -57,6 +58,7 @@ enum Commands {
     },
     /// Show the exact maximum payload size in bytes
     Capacity {
+        /// Cover image (PNG, JPEG, BMP, GIF, WebP, TIFF, ICO, PNM, or TGA)
         #[arg(short, long)]
         image: PathBuf,
         /// Basename to embed (its UTF-8 byte length affects capacity)

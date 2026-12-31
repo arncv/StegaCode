@@ -4,7 +4,7 @@ use std::{
     process::{Command, Output, Stdio},
 };
 
-use image::{RgbImage, Rgba, RgbaImage};
+use image::{ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use tempfile::{tempdir, TempDir};
 
 struct Fixture {
@@ -137,6 +137,66 @@ fn jpeg_cover_is_supported_but_encoded_output_must_be_png() {
         ".png",
     );
     assert!(!fixture.path("bad.jpg").exists());
+}
+
+#[test]
+fn additional_cover_image_formats_round_trip_to_png() {
+    let fixture = Fixture::new();
+    let expected = fs::read(fixture.path("input.bin")).unwrap();
+    let expected_capacity = format!("{} bytes\n", 64 * 64 * 3 / 8 - 52 - "input.bin".len());
+    let rgb_cover = RgbImage::from_pixel(64, 64, Rgb([100, 120, 140]));
+    let rgba_cover = RgbaImage::from_pixel(64, 64, Rgba([100, 120, 140, 255]));
+
+    for (name, format) in [
+        ("cover.bmp", ImageFormat::Bmp),
+        ("cover.gif", ImageFormat::Gif),
+        ("cover.webp", ImageFormat::WebP),
+        ("cover.tiff", ImageFormat::Tiff),
+        ("cover.ico", ImageFormat::Ico),
+        ("cover.ppm", ImageFormat::Pnm),
+        ("cover.tga", ImageFormat::Tga),
+    ] {
+        // `image`'s ICO decoder requires RGBA for embedded PNG frames.
+        let result = if format == ImageFormat::Ico {
+            rgba_cover.save_with_format(fixture.path(name), format)
+        } else {
+            rgb_cover.save_with_format(fixture.path(name), format)
+        };
+        result.unwrap_or_else(|err| panic!("failed to save {name}: {err}"));
+
+        let capacity_output =
+            success(fixture.run(&["capacity", "-i", name, "--name", "input.bin"]));
+        assert_eq!(
+            String::from_utf8(capacity_output.stdout).unwrap(),
+            expected_capacity,
+            "unexpected capacity for {name}"
+        );
+
+        let encoded = format!("{name}.encoded.png");
+        success(fixture.run(&["encode", "-i", name, "-f", "input.bin", "-o", &encoded]));
+        assert_eq!(
+            &fs::read(fixture.path(&encoded)).unwrap()[..8],
+            b"\x89PNG\r\n\x1a\n",
+            "output for {name} was not PNG"
+        );
+
+        let restored = fixture.path(&format!("restored-{name}"));
+        fs::create_dir(&restored).unwrap();
+        let decode_output = Command::new(env!("CARGO_BIN_EXE_stegacode"))
+            .arg("decode")
+            .arg("-i")
+            .arg(fixture.path(&encoded))
+            .current_dir(&restored)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        success(decode_output);
+        assert_eq!(
+            fs::read(restored.join("input.bin")).unwrap(),
+            expected,
+            "round-trip mismatch for {name}"
+        );
+    }
 }
 
 #[test]

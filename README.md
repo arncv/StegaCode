@@ -2,7 +2,7 @@
 
 A Rust CLI and library for hiding files in PNG images, with optional password encryption.
 
-StegaCode stores one bit in each RGB channel and preserves alpha. It accepts PNG or JPEG cover images and always writes lossless PNG output. The `capacity` command reports the exact space available before encoding.
+StegaCode stores one bit in each RGB channel and preserves alpha. It accepts PNG, JPEG, BMP, GIF, WebP, TIFF, ICO, PNM, and TGA cover images and always writes lossless PNG output. The `capacity` command reports the exact space available before encoding.
 
 **Version 0.2 introduces format v1 and the lowercase `stegacode` executable. Old, unversioned images are unsupported.** Recover those files with the original 0.1 source before upgrading, then re-encode them with this version.
 
@@ -57,7 +57,7 @@ stegacode decode --image encrypted.png --output recovered.txt --password-file /s
 - Plain mode includes SHA-256 to detect accidental corruption. Anyone can extract or replace an unencrypted payload and recompute its checksum.
 - Encrypted mode derives a 256-bit key using Argon2id (19 MiB memory, two iterations, one lane). XChaCha20-Poly1305 authenticates the filename, file bytes, and public metadata. Every encoding uses a fresh 16-byte salt and 24-byte nonce from the operating system.
 - Encryption protects contents, not the existence of hidden data. The public format identifier and sequential RGB bits are detectable. Image dimensions, payload length, and filename length remain public.
-- Resizing, recompression, color conversion, and many social platforms destroy hidden bits. Preserve the original encoded PNG byte-for-byte. JPEG is supported as a cover input only.
+- Resizing, recompression, color conversion, and many social platforms destroy hidden bits. Preserve the original encoded PNG byte-for-byte. Non-PNG formats are supported as cover inputs only.
 - The decoder bounds all declared lengths against image capacity and rejects malformed or unsupported payloads. This project has not undergone an independent security audit.
 
 See [the v1 format specification](docs/format.md) for the wire layout and capacity formula.
